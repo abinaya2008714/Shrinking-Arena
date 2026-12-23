@@ -478,13 +478,15 @@
 
     const roll = Math.random();
     let type = 'chaser';
-    if (wave >= 2 && roll > 0.72) type = 'sprinter';
-    if (wave >= 3 && roll > 0.86) type = 'tank';
+    if (wave >= 1 && roll > 0.55) type = 'flanker';
+    if (wave >= 2 && roll > 0.75) type = 'sprinter';
+    if (wave >= 3 && roll > 0.88) type = 'tank';
 
     const specs = {
-      chaser: { radius: 14, hp: 1, speed: 92 + wave * 6, color: '#ff4f5e', points: 10 },
-      sprinter: { radius: 11, hp: 1, speed: 155 + wave * 8, color: '#ffc845', points: 15 },
-      tank: { radius: 22, hp: 4, speed: 62 + wave * 4, color: '#ff3e9e', points: 35 }
+      chaser: { radius: 14, hp: 1, speed: 100 + wave * 6, color: '#ff4f5e', points: 10 },
+      flanker: { radius: 13, hp: 1, speed: 118 + wave * 6, color: '#a855f7', points: 18 },
+      sprinter: { radius: 11, hp: 1, speed: 162 + wave * 8, color: '#ffc845', points: 15 },
+      tank: { radius: 22, hp: 4, speed: 68 + wave * 4, color: '#ff3e9e', points: 35 }
     };
     const s = specs[type];
 
@@ -499,7 +501,9 @@
       points: s.points,
       spawnTimer: 0.55,
       hitFlash: 0,
-      angle: 0
+      angle: 0,
+      phase: Math.random() * Math.PI * 2,
+      orbitDir: Math.random() < 0.5 ? 1 : -1
     });
   }
 
@@ -789,9 +793,34 @@
       const dx = player.x - e.x;
       const dy = player.y - e.y;
       const dist = Math.hypot(dx, dy) || 1;
-      e.angle = Math.atan2(dy, dx);
-      e.x += (dx / dist) * e.speed * dt;
-      e.y += (dy / dist) * e.speed * dt;
+      const nx = dx / dist;
+      const ny = dy / dist;
+      let mx = nx;
+      let my = ny;
+
+      if (e.type === 'flanker') {
+        // Surround pattern: curve tangentially around the player to cut off escapes
+        const tangentX = -ny * e.orbitDir;
+        const tangentY = nx * e.orbitDir;
+        const orbitWeight = dist > 110 ? 0.85 : 0.35;
+        mx = nx * (1 - orbitWeight * 0.45) + tangentX * orbitWeight;
+        my = ny * (1 - orbitWeight * 0.45) + tangentY * orbitWeight;
+        const mLen = Math.hypot(mx, my) || 1;
+        mx /= mLen;
+        my /= mLen;
+      } else if (e.type === 'sprinter') {
+        // Zigzag weaving pursuit
+        const waveOffset = Math.sin(elapsed * 7 + e.phase) * 0.65;
+        mx = nx + -ny * waveOffset;
+        my = ny + nx * waveOffset;
+        const mLen = Math.hypot(mx, my) || 1;
+        mx /= mLen;
+        my /= mLen;
+      }
+
+      e.angle = Math.atan2(my, mx);
+      e.x += mx * e.speed * dt;
+      e.y += my * e.speed * dt;
       for (const obs of obstacles) resolveCircleRect(e, obs);
 
       // Bullet collisions
@@ -1099,6 +1128,16 @@
       ctx.lineTo(0, r * 0.85);
       ctx.lineTo(-r, 0);
       ctx.lineTo(0, -r * 0.85);
+      ctx.closePath();
+      ctx.fill();
+    } else if (e.type === 'flanker') {
+      // Orbiting flanker chevron
+      const r = e.radius;
+      ctx.beginPath();
+      ctx.moveTo(r + 2, 0);
+      ctx.lineTo(-r * 0.5, -r * 0.9);
+      ctx.lineTo(-r * 0.15, 0);
+      ctx.lineTo(-r * 0.5, r * 0.9);
       ctx.closePath();
       ctx.fill();
     } else if (e.type === 'sprinter') {
