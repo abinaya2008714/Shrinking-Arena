@@ -206,26 +206,49 @@
     obstacles = [];
     const cx = width / 2;
     const cy = height / 2;
-    const ox = Math.min(width * 0.22, 190);
-    const oy = Math.min(height * 0.22, 120);
-    const w = 56;
-    const h = 56;
+    const wallT = 18;
 
-    const coords = [
-      [cx - ox, cy - oy],
-      [cx + ox, cy - oy],
-      [cx - ox, cy + oy],
-      [cx + ox, cy + oy]
-    ];
-
-    for (const [x, y] of coords) {
+    const addRect = (x, y, w, h, shift = null) => {
+      const rx = Math.round(x - w / 2);
+      const ry = Math.round(y - h / 2);
       obstacles.push({
-        x: x - w / 2,
-        y: y - h / 2,
-        w,
-        h
+        x: rx,
+        y: ry,
+        baseX: rx,
+        baseY: ry,
+        w: Math.round(w),
+        h: Math.round(h),
+        shifting: Boolean(shift),
+        shiftAxis: shift ? shift.axis : null,
+        shiftAmp: shift ? shift.amp : 0,
+        shiftSpeed: shift ? shift.speed : 0,
+        shiftPhase: shift ? shift.phase : 0
       });
-    }
+    };
+
+    // Inner corridor walls creating narrow top/bottom and left/right passages around center
+    const hGap = Math.min(width * 0.19, 175);
+    const vGap = Math.min(height * 0.22, 125);
+    const segW = Math.min(width * 0.14, 120);
+    const segH = Math.min(height * 0.16, 86);
+
+    // Left & right horizontal divider walls (shift vertically)
+    addRect(cx - hGap - segW * 0.5, cy, segW, wallT, { axis: 'y', amp: 52, speed: 1.15, phase: 0 });
+    addRect(cx + hGap + segW * 0.5, cy, segW, wallT, { axis: 'y', amp: 52, speed: 1.15, phase: Math.PI });
+
+    // Top & bottom vertical bastion walls (shift horizontally to widen/narrow gates)
+    addRect(cx - 110, cy - vGap - segH * 0.35, wallT, segH * 0.7, { axis: 'x', amp: 36, speed: 1.3, phase: 0 });
+    addRect(cx + 110, cy - vGap - segH * 0.35, wallT, segH * 0.7, { axis: 'x', amp: 36, speed: 1.3, phase: Math.PI });
+    addRect(cx - 110, cy + vGap + segH * 0.35, wallT, segH * 0.7, { axis: 'x', amp: 36, speed: 1.3, phase: Math.PI });
+    addRect(cx + 110, cy + vGap + segH * 0.35, wallT, segH * 0.7, { axis: 'x', amp: 36, speed: 1.3, phase: 0 });
+
+    // Four strategic corner blocks
+    const ox = Math.min(width * 0.28, 250);
+    const oy = Math.min(height * 0.26, 145);
+    addRect(cx - ox, cy - oy, 48, 48);
+    addRect(cx + ox, cy - oy, 48, 48);
+    addRect(cx - ox, cy + oy, 48, 48);
+    addRect(cx + ox, cy + oy, 48, 48);
   }
 
   function resolveCircleRect(entity, rect) {
@@ -618,6 +641,14 @@
       winGame();
       return;
     }
+    // Shifting stage geometry
+    for (const obs of obstacles) {
+      if (!obs.shifting) continue;
+      const offset = Math.sin(elapsed * obs.shiftSpeed + obs.shiftPhase) * obs.shiftAmp;
+      if (obs.shiftAxis === 'x') obs.x = obs.baseX + offset;
+      else if (obs.shiftAxis === 'y') obs.y = obs.baseY + offset;
+    }
+
     // Slow and continuous arena shrinking, accelerating as the timer progresses
     const progress = clamp(elapsed / SURVIVAL_DURATION, 0, 1);
     currentShrinkRate = SHRINK_RATE_START + (SHRINK_RATE_MAX - SHRINK_RATE_START) * progress;
@@ -1131,15 +1162,15 @@
     ctx.strokeRect(b.left, b.top, b.right - b.left, b.bottom - b.top);
     ctx.restore();
 
-    // Dangerous stationary obstacles
+    // Dangerous stationary & shifting obstacles
     ctx.save();
     for (const obs of obstacles) {
-      ctx.fillStyle = '#24101c';
+      ctx.fillStyle = obs.shifting ? '#2b1b0e' : '#24101c';
       ctx.fillRect(obs.x, obs.y, obs.w, obs.h);
-      ctx.strokeStyle = '#ff4f5e';
+      ctx.strokeStyle = obs.shifting ? '#ffc845' : '#ff4f5e';
       ctx.lineWidth = 2;
       ctx.strokeRect(obs.x, obs.y, obs.w, obs.h);
-      ctx.strokeStyle = 'rgba(255, 79, 94, 0.35)';
+      ctx.strokeStyle = obs.shifting ? 'rgba(255, 200, 69, 0.35)' : 'rgba(255, 79, 94, 0.35)';
       ctx.lineWidth = 1;
       ctx.strokeRect(obs.x + 8, obs.y + 8, obs.w - 16, obs.h - 16);
     }
