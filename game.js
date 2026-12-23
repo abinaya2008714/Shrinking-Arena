@@ -41,6 +41,7 @@
   const SHRINK_RATE_MAX = 13.5;  // px/sec per side near timer end
   let shrinkMargin = 0;
   let currentShrinkRate = SHRINK_RATE_START;
+  let shrinkSlowTimer = 0;
 
   function getMaxShrink() {
     const maxX = Math.max(0, (width - WALL_THICKNESS * 2 - MIN_ARENA_W) / 2);
@@ -158,6 +159,7 @@
     fireTimer: 0,
     fireRate: 0.14,
     rapidTimer: 0,
+    speedBoostTimer: 0,
     dashCooldown: 0,
     dashMaxCooldown: 1.6,
     dashTimer: 0,
@@ -337,6 +339,7 @@
     shake = 0;
     shrinkMargin = 0;
     currentShrinkRate = SHRINK_RATE_START;
+    shrinkSlowTimer = 0;
     generateObstacles();
 
     bullets = [];
@@ -360,6 +363,7 @@
     player.invuln = 0.8;
     player.fireTimer = 0;
     player.rapidTimer = 0;
+    player.speedBoostTimer = 0;
     player.dashCooldown = 0;
     player.dashTimer = 0;
     player.trail = [];
@@ -508,9 +512,9 @@
   }
 
   function spawnPickup(x, y) {
-    if (Math.random() > 0.16) return;
+    if (Math.random() > 0.22) return;
     const r = Math.random();
-    const kind = r < 0.36 ? 'rapid' : r < 0.7 ? 'shield' : 'wave';
+    const kind = r < 0.24 ? 'speed' : r < 0.48 ? 'shield' : r < 0.72 ? 'slow' : r < 0.88 ? 'rapid' : 'wave';
     pickups.push({
       x, y, kind,
       radius: 12,
@@ -661,7 +665,8 @@
 
     // Slow and continuous arena shrinking, accelerating as the timer progresses
     const progress = clamp(elapsed / SURVIVAL_DURATION, 0, 1);
-    currentShrinkRate = SHRINK_RATE_START + (SHRINK_RATE_MAX - SHRINK_RATE_START) * progress;
+    const baseShrinkRate = SHRINK_RATE_START + (SHRINK_RATE_MAX - SHRINK_RATE_START) * progress;
+    currentShrinkRate = shrinkSlowTimer > 0 ? baseShrinkRate * 0.25 : baseShrinkRate;
     const maxShrink = getMaxShrink();
     if (shrinkMargin < maxShrink) {
       shrinkMargin = Math.min(maxShrink, shrinkMargin + currentShrinkRate * dt);
@@ -677,6 +682,8 @@
     if (shake > 0) shake = Math.max(0, shake - dt * 36);
     if (player.invuln > 0) player.invuln = Math.max(0, player.invuln - dt);
     if (player.rapidTimer > 0) player.rapidTimer = Math.max(0, player.rapidTimer - dt);
+    if (player.speedBoostTimer > 0) player.speedBoostTimer = Math.max(0, player.speedBoostTimer - dt);
+    if (shrinkSlowTimer > 0) shrinkSlowTimer = Math.max(0, shrinkSlowTimer - dt);
     if (player.dashCooldown > 0) player.dashCooldown = Math.max(0, player.dashCooldown - dt);
 
     if (comboTimer > 0) {
@@ -709,8 +716,9 @@
         iy /= len;
       }
 
-      const targetVx = ix * player.speed;
-      const targetVy = iy * player.speed;
+      const moveSpeed = player.speedBoostTimer > 0 ? player.speed * 1.55 : player.speed;
+      const targetVx = ix * moveSpeed;
+      const targetVy = iy * moveSpeed;
       const rate = (ix !== 0 || iy !== 0) ? player.accel : player.friction;
       const blend = 1 - Math.exp(-rate * dt);
 
@@ -950,6 +958,12 @@
         if (p.kind === 'rapid') {
           player.rapidTimer = 6;
           spawnPopup(p.x, p.y, 'RAPID FIRE', '#7bff6e');
+        } else if (p.kind === 'speed') {
+          player.speedBoostTimer = 6;
+          spawnPopup(p.x, p.y, 'SPEED BOOST', '#00e5ff');
+        } else if (p.kind === 'slow') {
+          shrinkSlowTimer = 6;
+          spawnPopup(p.x, p.y, 'SLOW SHRINK', '#c084fc');
         } else if (p.kind === 'shield') {
           player.shield = true;
           spawnPopup(p.x, p.y, 'SHIELD', '#ffc845');
@@ -1317,7 +1331,11 @@
     // Pickups
     for (const p of pickups) {
       const pulse = 1 + Math.sin(performance.now() * 0.008) * 0.14;
-      const color = p.kind === 'rapid' ? '#7bff6e' : p.kind === 'shield' ? '#ffc845' : '#38e8ff';
+      const color = p.kind === 'rapid' ? '#7bff6e'
+        : p.kind === 'speed' ? '#00e5ff'
+        : p.kind === 'slow' ? '#c084fc'
+        : p.kind === 'shield' ? '#ffc845'
+        : '#38e8ff';
       ctx.save();
       ctx.translate(p.x, p.y);
       ctx.scale(pulse, pulse);
@@ -1334,7 +1352,12 @@
       ctx.font = 'bold 11px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(p.kind === 'rapid' ? 'R' : p.kind === 'shield' ? 'S' : 'W', 0, 1);
+      const label = p.kind === 'rapid' ? 'R'
+        : p.kind === 'speed' ? '»'
+        : p.kind === 'slow' ? '◷'
+        : p.kind === 'shield' ? 'S'
+        : 'W';
+      ctx.fillText(label, 0, 1);
       ctx.restore();
     }
 
