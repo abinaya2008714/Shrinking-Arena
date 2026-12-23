@@ -40,8 +40,22 @@
   const SHRINK_RATE_START = 3.2; // px/sec per side at start
   const SHRINK_RATE_MAX = 13.5;  // px/sec per side near timer end
   let shrinkMargin = 0;
+  let shrinkSides = { left: 0, right: 0, top: 0, bottom: 0 };
+  let sideRates = { left: 1, right: 1, top: 1, bottom: 1 };
+  let patternTimer = 2.5;
   let currentShrinkRate = SHRINK_RATE_START;
   let shrinkSlowTimer = 0;
+
+  function randomizeShrinkPattern() {
+    const keys = ['left', 'right', 'top', 'bottom'];
+    const activeCount = Math.random() < 0.4 ? 1 : 2;
+    for (const k of keys) sideRates[k] = 0.12;
+    for (let i = 0; i < activeCount; i++) {
+      const pick = keys[Math.floor(Math.random() * keys.length)];
+      sideRates[pick] = rand(1.1, 2.0);
+    }
+    patternTimer = rand(2.0, 3.8);
+  }
 
   function getMaxShrink() {
     const maxX = Math.max(0, (width - WALL_THICKNESS * 2 - MIN_ARENA_W) / 2);
@@ -50,12 +64,11 @@
   }
 
   function getBounds() {
-    const inset = WALL_THICKNESS + shrinkMargin;
     return {
-      left: inset,
-      right: width - inset,
-      top: inset,
-      bottom: height - inset
+      left: WALL_THICKNESS + shrinkSides.left,
+      right: width - WALL_THICKNESS - shrinkSides.right,
+      top: WALL_THICKNESS + shrinkSides.top,
+      bottom: height - WALL_THICKNESS - shrinkSides.bottom
     };
   }
 
@@ -176,6 +189,8 @@
   let coins = [];
   let hazards = [];
   let rings = [];
+  let safeZone = { x: 0, y: 0, radius: 68, life: 6.5, maxLife: 6.5 };
+  let spinner = { angle: 0, innerR: 48, length: 170, speed: 0.95 };
 
   let score = 0;
   let wave = 1;
@@ -338,6 +353,8 @@
     coinSpawnTimer = 1.6;
     shake = 0;
     shrinkMargin = 0;
+    shrinkSides = { left: 0, right: 0, top: 0, bottom: 0 };
+    randomizeShrinkPattern();
     currentShrinkRate = SHRINK_RATE_START;
     shrinkSlowTimer = 0;
     generateObstacles();
@@ -351,6 +368,8 @@
     hazards = [];
     rings = [];
     initHazards();
+    relocateSafeZone();
+    spinner.angle = 0;
 
     // Always position player at the exact center of the arena
     player.x = width / 2;
@@ -372,8 +391,8 @@
   }
 
   function updateHUD() {
-    scoreVal.textContent = score.toLocaleString();
-    bestVal.textContent = bestScore.toLocaleString();
+    scoreVal.textContent = Math.floor(score).toLocaleString();
+    bestVal.textContent = Math.floor(bestScore).toLocaleString();
     waveVal.textContent = wave;
     timeVal.textContent = Math.max(0, timeLeft).toFixed(1);
     coinVal.textContent = `${coinsCollected}/${COIN_GOAL}`;
@@ -522,6 +541,28 @@
     });
   }
 
+  function relocateSafeZone() {
+    const b = getBounds();
+    const pad = 74;
+    const minX = b.left + pad;
+    const maxX = b.right - pad;
+    const minY = b.top + pad;
+    const maxY = b.bottom - pad;
+    const x = maxX > minX ? rand(minX, maxX) : (b.left + b.right) / 2;
+    const y = maxY > minY ? rand(minY, maxY) : (b.top + b.bottom) / 2;
+    safeZone = { x, y, radius: 64, life: 6.5, maxLife: 6.5 };
+  }
+
+  function pointToSegmentDist(px, py, x1, y1, x2, y2) {
+    const vx = x2 - x1;
+    const vy = y2 - y1;
+    const lenSq = vx * vx + vy * vy || 1;
+    const t = clamp(((px - x1) * vx + (py - y1) * vy) / lenSq, 0, 1);
+    const cx = x1 + t * vx;
+    const cy = y1 + t * vy;
+    return Math.hypot(px - cx, py - cy);
+  }
+
   function initHazards() {
     hazards = [];
     const b = getBounds();
@@ -663,14 +704,32 @@
       else if (obs.shiftAxis === 'y') obs.y = obs.baseY + offset;
     }
 
-    // Slow and continuous arena shrinking, accelerating as the timer progresses
+    // Random per-side arena shrinking, accelerating as the timer progresses
     const progress = clamp(elapsed / SURVIVAL_DURATION, 0, 1);
     const baseShrinkRate = SHRINK_RATE_START + (SHRINK_RATE_MAX - SHRINK_RATE_START) * progress;
     currentShrinkRate = shrinkSlowTimer > 0 ? baseShrinkRate * 0.25 : baseShrinkRate;
-    const maxShrink = getMaxShrink();
-    if (shrinkMargin < maxShrink) {
-      shrinkMargin = Math.min(maxShrink, shrinkMargin + currentShrinkRate * dt);
+
+    patternTimer -= dt;
+    if (patternTimer <= 0) {
+      randomizeShrinkPattern();
     }
+
+    const availW = width - WALL_THICKNESS * 2 - shrinkSides.left - shrinkSides.right;
+    const availH = height - WALL_THICKNESS * 2 - shrinkSides.top - shrinkSides.bottom;
+
+    if (availW > MIN_ARENA_W) {
+      const addL = Math.min((availW - MIN_ARENA_W), currentShrinkRate * sideRates.left * dt);
+      shrinkSides.left += addL;
+      const remW = Math.max(0, availW - addL - MIN_ARENA_W);
+      shrinkSides.right += Math.min(remW, currentShrinkRate * sideRates.right * dt);
+    }
+    if (availH > MIN_ARENA_H) {
+      const addT = Math.min((availH - MIN_ARENA_H), currentShrinkRate * sideRates.top * dt);
+      shrinkSides.top += addT;
+      const remH = Math.max(0, availH - addT - MIN_ARENA_H);
+      shrinkSides.bottom += Math.min(remH, currentShrinkRate * sideRates.bottom * dt);
+    }
+    shrinkMargin = Math.max(shrinkSides.left, shrinkSides.right, shrinkSides.top, shrinkSides.bottom);
     const newWave = 1 + Math.floor(elapsed / 18);
     if (newWave > wave) {
       wave = newWave;
@@ -870,6 +929,35 @@
         enemies.splice(i, 1);
         damagePlayer();
       }
+    }
+
+    // Update disappearing safe zone
+    safeZone.life -= dt;
+    if (safeZone.life <= 0) {
+      relocateSafeZone();
+    } else if (Math.hypot(player.x - safeZone.x, player.y - safeZone.y) < safeZone.radius) {
+      score += 10 * dt;
+      if (score > bestScore) bestScore = Math.floor(score);
+    }
+
+    // Update rotating hazard beam
+    spinner.angle += spinner.speed * dt;
+    const scx = width / 2;
+    const scy = height / 2;
+    const cosA = Math.cos(spinner.angle);
+    const sinA = Math.sin(spinner.angle);
+    const hitArm1 = pointToSegmentDist(
+      player.x, player.y,
+      scx + cosA * spinner.innerR, scy + sinA * spinner.innerR,
+      scx + cosA * spinner.length, scy + sinA * spinner.length
+    );
+    const hitArm2 = pointToSegmentDist(
+      player.x, player.y,
+      scx - cosA * spinner.innerR, scy - sinA * spinner.innerR,
+      scx - cosA * spinner.length, scy - sinA * spinner.length
+    );
+    if (hitArm1 < player.radius + 4 || hitArm2 < player.radius + 4) {
+      damagePlayer();
     }
 
     // Update moving hazards
@@ -1274,6 +1362,44 @@
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.arc(ring.x, ring.y, ring.r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Disappearing safe zone
+    if (gameState === STATE.PLAYING && safeZone.life > 0) {
+      const warnRatio = safeZone.life < 2.0 ? Math.max(0.25, safeZone.life / 2.0) : 1;
+      const pulse = 0.5 + 0.5 * Math.sin(performance.now() * (safeZone.life < 2.0 ? 0.018 : 0.006));
+      const r = safeZone.radius * warnRatio;
+      ctx.save();
+      ctx.fillStyle = `rgba(123, 255, 110, ${0.08 + pulse * 0.08})`;
+      ctx.strokeStyle = safeZone.life < 2.0 ? '#ffc845' : '#7bff6e';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([7, 5]);
+      ctx.beginPath();
+      ctx.arc(safeZone.x, safeZone.y, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Rotating hazard beam
+    if (gameState === STATE.PLAYING) {
+      const scx = width / 2;
+      const scy = height / 2;
+      const cosA = Math.cos(spinner.angle);
+      const sinA = Math.sin(spinner.angle);
+      ctx.save();
+      ctx.shadowColor = '#ff3e9e';
+      ctx.shadowBlur = 14;
+      ctx.strokeStyle = '#ff3e9e';
+      ctx.lineWidth = 6;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(scx + cosA * spinner.innerR, scy + sinA * spinner.innerR);
+      ctx.lineTo(scx + cosA * spinner.length, scy + sinA * spinner.length);
+      ctx.moveTo(scx - cosA * spinner.innerR, scy - sinA * spinner.innerR);
+      ctx.lineTo(scx - cosA * spinner.length, scy - sinA * spinner.length);
       ctx.stroke();
       ctx.restore();
     }
