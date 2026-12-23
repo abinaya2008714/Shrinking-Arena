@@ -262,13 +262,13 @@
     addRect(cx - 110, cy + vGap + segH * 0.35, wallT, segH * 0.7, { axis: 'x', amp: 36, speed: 1.3, phase: Math.PI });
     addRect(cx + 110, cy + vGap + segH * 0.35, wallT, segH * 0.7, { axis: 'x', amp: 36, speed: 1.3, phase: 0 });
 
-    // Four strategic corner blocks
+    // Four strategic moving corner blocks
     const ox = Math.min(width * 0.28, 250);
     const oy = Math.min(height * 0.26, 145);
-    addRect(cx - ox, cy - oy, 48, 48);
-    addRect(cx + ox, cy - oy, 48, 48);
-    addRect(cx - ox, cy + oy, 48, 48);
-    addRect(cx + ox, cy + oy, 48, 48);
+    addRect(cx - ox, cy - oy, 48, 48, { axis: 'x', amp: 34, speed: 0.9, phase: 0.4 });
+    addRect(cx + ox, cy - oy, 48, 48, { axis: 'x', amp: 34, speed: 0.9, phase: Math.PI + 0.4 });
+    addRect(cx - ox, cy + oy, 48, 48, { axis: 'y', amp: 28, speed: 1.0, phase: 1.2 });
+    addRect(cx + ox, cy + oy, 48, 48, { axis: 'y', amp: 28, speed: 1.0, phase: Math.PI + 1.2 });
   }
 
   function resolveCircleRect(entity, rect) {
@@ -552,7 +552,14 @@
     const maxY = b.bottom - pad;
     const x = maxX > minX ? rand(minX, maxX) : (b.left + b.right) / 2;
     const y = maxY > minY ? rand(minY, maxY) : (b.top + b.bottom) / 2;
-    safeZone = { x, y, radius: 64, life: 6.5, maxLife: 6.5 };
+    safeZone = {
+      x, y,
+      radius: 62,
+      life: 5.0,
+      maxLife: 5.0,
+      vx: rand(-38, 38),
+      vy: rand(-38, 38)
+    };
   }
 
   function pointToSegmentDist(px, py, x1, y1, x2, y2) {
@@ -570,7 +577,8 @@
     const b = getBounds();
     const configs = [
       { x: b.left + 80, y: b.top + 80, vx: 225, vy: 180 },
-      { x: b.right - 80, y: b.bottom - 80, vx: -210, vy: -195 }
+      { x: b.right - 80, y: b.bottom - 80, vx: -210, vy: -195 },
+      { x: b.right - 80, y: b.top + 80, vx: -190, vy: 215 }
     ];
     for (const c of configs) {
       hazards.push({
@@ -933,13 +941,26 @@
       }
     }
 
-    // Update disappearing safe zone
+    // Update disappearing & drifting safe zone
     safeZone.life -= dt;
     if (safeZone.life <= 0) {
       relocateSafeZone();
-    } else if (Math.hypot(player.x - safeZone.x, player.y - safeZone.y) < safeZone.radius) {
-      score += 10 * dt;
-      if (score > bestScore) bestScore = Math.floor(score);
+    } else {
+      const szb = getBounds();
+      safeZone.x += (safeZone.vx || 0) * dt;
+      safeZone.y += (safeZone.vy || 0) * dt;
+      if (safeZone.x - safeZone.radius < szb.left || safeZone.x + safeZone.radius > szb.right) {
+        safeZone.vx = -(safeZone.vx || 0);
+        safeZone.x = clamp(safeZone.x, szb.left + safeZone.radius, szb.right - safeZone.radius);
+      }
+      if (safeZone.y - safeZone.radius < szb.top || safeZone.y + safeZone.radius > szb.bottom) {
+        safeZone.vy = -(safeZone.vy || 0);
+        safeZone.y = clamp(safeZone.y, szb.top + safeZone.radius, szb.bottom - safeZone.radius);
+      }
+      if (Math.hypot(player.x - safeZone.x, player.y - safeZone.y) < safeZone.radius) {
+        score += 10 * dt;
+        if (score > bestScore) bestScore = Math.floor(score);
+      }
     }
 
     // Update rotating hazard beam
