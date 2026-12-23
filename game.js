@@ -168,6 +168,7 @@
   let particles = [];
   let popups = [];
   let pickups = [];
+  let coins = [];
   let rings = [];
 
   let score = 0;
@@ -177,6 +178,7 @@
   let multi = 1;
   let elapsed = 0;
   let spawnTimer = 0.8;
+  let coinSpawnTimer = 2.0;
   let shake = 0;
 
   function resize() {
@@ -300,6 +302,7 @@
     elapsed = 0;
     timeLeft = SURVIVAL_DURATION;
     spawnTimer = 0.6;
+    coinSpawnTimer = 1.6;
     shake = 0;
     shrinkMargin = 0;
     currentShrinkRate = SHRINK_RATE_START;
@@ -310,6 +313,7 @@
     particles = [];
     popups = [];
     pickups = [];
+    coins = [];
     rings = [];
 
     // Always position player at the exact center of the arena
@@ -474,6 +478,32 @@
       radius: 12,
       life: 9
     });
+  }
+
+  function spawnCoin() {
+    if (coins.length >= 4) return;
+    const b = getBounds();
+    const pad = 24;
+    const minX = b.left + pad;
+    const maxX = b.right - pad;
+    const minY = b.top + pad;
+    const maxY = b.bottom - pad;
+    if (maxX <= minX || maxY <= minY) return;
+
+    for (let attempt = 0; attempt < 15; attempt++) {
+      const x = rand(minX, maxX);
+      const y = rand(minY, maxY);
+      if (!pointInObstacle(x, y, 18) && Math.hypot(x - player.x, y - player.y) > 48) {
+        coins.push({
+          x,
+          y,
+          radius: 10,
+          value: 50,
+          life: 10
+        });
+        return;
+      }
+    }
   }
 
   function fireBullet() {
@@ -658,6 +688,13 @@
       spawnTimer = Math.max(0.32, 1.35 - wave * 0.09);
     }
 
+    // Spawn collectible energy coins
+    coinSpawnTimer -= dt;
+    if (coinSpawnTimer <= 0) {
+      spawnCoin();
+      coinSpawnTimer = rand(2.6, 4.2);
+    }
+
     // Update dash trail
     for (let i = player.trail.length - 1; i >= 0; i--) {
       player.trail[i].life -= dt;
@@ -733,6 +770,27 @@
       if (Math.hypot(player.x - e.x, player.y - e.y) < player.radius + e.radius - 2) {
         enemies.splice(i, 1);
         damagePlayer();
+      }
+    }
+
+    // Update collectible energy coins
+    const cb = getBounds();
+    for (let i = coins.length - 1; i >= 0; i--) {
+      const c = coins[i];
+      c.life -= dt;
+      const outOfBounds = c.x < cb.left + c.radius || c.x > cb.right - c.radius || c.y < cb.top + c.radius || c.y > cb.bottom - c.radius;
+      if (c.life <= 0 || outOfBounds) {
+        coins.splice(i, 1);
+        continue;
+      }
+      if (Math.hypot(player.x - c.x, player.y - c.y) < player.radius + c.radius + 4) {
+        const pts = c.value * multi;
+        score += pts;
+        if (score > bestScore) bestScore = score;
+        spawnParticles(c.x, c.y, '#ffc845', 10, 50, 170, 0.35);
+        spawnPopup(c.x, c.y - 8, `+${pts}`, '#ffc845');
+        playTone(760, 0.08, 'sine', 0.06, 1120);
+        coins.splice(i, 1);
       }
     }
 
@@ -1023,6 +1081,29 @@
       ctx.beginPath();
       ctx.arc(ring.x, ring.y, ring.r, 0, Math.PI * 2);
       ctx.stroke();
+      ctx.restore();
+    }
+
+    // Collectible energy coins
+    for (const c of coins) {
+      const pulse = 1 + Math.sin(performance.now() * 0.009 + c.x) * 0.14;
+      ctx.save();
+      ctx.translate(c.x, c.y);
+      ctx.scale(pulse, pulse);
+      ctx.shadowColor = '#ffc845';
+      ctx.shadowBlur = 14;
+      ctx.fillStyle = '#ffc845';
+      ctx.beginPath();
+      ctx.arc(0, 0, c.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fff5cc';
+      ctx.beginPath();
+      ctx.moveTo(0, -5);
+      ctx.lineTo(4, 0);
+      ctx.lineTo(0, 5);
+      ctx.lineTo(-4, 0);
+      ctx.closePath();
+      ctx.fill();
       ctx.restore();
     }
 
