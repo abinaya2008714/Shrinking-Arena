@@ -107,8 +107,8 @@
 
   // Game state
   const STATE = { TITLE: 'title', PLAYING: 'playing', PAUSED: 'paused', OVER: 'over', WIN: 'win' };
-  const SURVIVAL_DURATION = 60; // seconds
-  const COIN_GOAL = 10;
+  const SURVIVAL_DURATION = 50; // seconds (strict countdown challenge)
+  const COIN_GOAL = 12;
   let gameState = STATE.TITLE;
   let timeLeft = SURVIVAL_DURATION;
   let coinsCollected = 0;
@@ -452,6 +452,8 @@
 
   function winGame() {
     gameState = STATE.WIN;
+    const timeBonus = Math.floor(timeLeft * 20);
+    score = Math.floor(score) + timeBonus;
     if (score > bestScore) {
       bestScore = score;
       localStorage.setItem(STORAGE_KEY, String(bestScore));
