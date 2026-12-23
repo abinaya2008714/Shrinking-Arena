@@ -27,6 +27,50 @@
   let width = 960;
   let height = 560;
   let dpr = 1;
+  const WALL_THICKNESS = 10;
+
+  function getBounds() {
+    const inset = WALL_THICKNESS;
+    return {
+      left: inset,
+      right: width - inset,
+      top: inset,
+      bottom: height - inset
+    };
+  }
+
+  function constrainPlayerToBounds() {
+    const b = getBounds();
+    const minX = b.left + player.radius;
+    const maxX = b.right - player.radius;
+    const minY = b.top + player.radius;
+    const maxY = b.bottom - player.radius;
+    let hitWall = false;
+
+    if (player.x < minX) {
+      player.x = minX;
+      if (player.vx < 0) player.vx = 0;
+      hitWall = true;
+    } else if (player.x > maxX) {
+      player.x = maxX;
+      if (player.vx > 0) player.vx = 0;
+      hitWall = true;
+    }
+
+    if (player.y < minY) {
+      player.y = minY;
+      if (player.vy < 0) player.vy = 0;
+      hitWall = true;
+    } else if (player.y > maxY) {
+      player.y = maxY;
+      if (player.vy > 0) player.vy = 0;
+      hitWall = true;
+    }
+
+    if (hitWall && player.dashTimer > 0) {
+      player.dashTimer = 0;
+    }
+  }
 
   // Game state
   const STATE = { TITLE: 'title', PLAYING: 'playing', PAUSED: 'paused', OVER: 'over' };
@@ -129,8 +173,7 @@
       mouse.x = width / 2 + 120;
       mouse.y = height / 2;
     } else {
-      player.x = clamp(player.x, player.radius + 8, width - player.radius - 8);
-      player.y = clamp(player.y, player.radius + 8, height - player.radius - 8);
+      constrainPlayerToBounds();
     }
   }
 
@@ -447,8 +490,7 @@
       }
     }
 
-    player.x = clamp(player.x, player.radius + 8, width - player.radius - 8);
-    player.y = clamp(player.y, player.radius + 8, height - player.radius - 8);
+    constrainPlayerToBounds();
 
     // Aiming
     if (mouse.active) {
@@ -778,6 +820,19 @@
     ctx.fillRect(-20, -20, width + 40, height + 40);
 
     drawGrid();
+
+    // Solid arena boundary walls
+    ctx.save();
+    const t = WALL_THICKNESS;
+    ctx.fillStyle = '#182a4a';
+    ctx.fillRect(0, 0, width, t);
+    ctx.fillRect(0, height - t, width, t);
+    ctx.fillRect(0, 0, t, height);
+    ctx.fillRect(width - t, 0, t, height);
+    ctx.strokeStyle = '#38e8ff';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(t, t, width - t * 2, height - t * 2);
+    ctx.restore();
 
     // Shockwave rings
     for (const ring of rings) {
