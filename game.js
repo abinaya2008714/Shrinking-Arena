@@ -6,6 +6,7 @@
   const scoreVal = document.getElementById('scoreVal');
   const bestVal = document.getElementById('bestVal');
   const waveVal = document.getElementById('waveVal');
+  const timeVal = document.getElementById('timeVal');
   const multiVal = document.getElementById('multiVal');
   const hpBar = document.getElementById('hpBar');
   const dashFill = document.getElementById('dashFill');
@@ -16,12 +17,17 @@
   const startOverlay = document.getElementById('startOverlay');
   const pauseOverlay = document.getElementById('pauseOverlay');
   const gameOverOverlay = document.getElementById('gameOverOverlay');
+  const winOverlay = document.getElementById('winOverlay');
   const startBtn = document.getElementById('startBtn');
   const resumeBtn = document.getElementById('resumeBtn');
   const restartBtn = document.getElementById('restartBtn');
+  const winRestartBtn = document.getElementById('winRestartBtn');
   const finalScore = document.getElementById('finalScore');
   const finalBest = document.getElementById('finalBest');
   const finalWave = document.getElementById('finalWave');
+  const winScore = document.getElementById('winScore');
+  const winBest = document.getElementById('winBest');
+  const winWave = document.getElementById('winWave');
 
   // Arena logical dimensions (updated on resize)
   let width = 960;
@@ -83,8 +89,11 @@
   }
 
   // Game state
-  const STATE = { TITLE: 'title', PLAYING: 'playing', PAUSED: 'paused', OVER: 'over' };
+  const STATE = { TITLE: 'title', PLAYING: 'playing', PAUSED: 'paused', OVER: 'over', WIN: 'win' };
+  const SURVIVAL_DURATION = 60; // seconds
   let gameState = STATE.TITLE;
+  let timeLeft = SURVIVAL_DURATION;
+  let obstacles = [];
 
   const STORAGE_KEY = 'core_guard_best_v1';
   let bestScore = parseInt(localStorage.getItem(STORAGE_KEY) || '0', 10) || 0;
@@ -183,8 +192,93 @@
       mouse.x = width / 2 + 120;
       mouse.y = height / 2;
     } else {
-      constrainPlayerToBounds();
+      constrainPlayerToObstacles();
+    constrainPlayerToBounds();
     }
+  }
+
+  function generateObstacles() {
+    obstacles = [];
+    const cx = width / 2;
+    const cy = height / 2;
+    const ox = Math.min(width * 0.22, 190);
+    const oy = Math.min(height * 0.22, 120);
+    const w = 56;
+    const h = 56;
+
+    const coords = [
+      [cx - ox, cy - oy],
+      [cx + ox, cy - oy],
+      [cx - ox, cy + oy],
+      [cx + ox, cy + oy]
+    ];
+
+    for (const [x, y] of coords) {
+      obstacles.push({
+        x: x - w / 2,
+        y: y - h / 2,
+        w,
+        h
+      });
+    }
+  }
+
+  function resolveCircleRect(entity, rect) {
+    const closestX = clamp(entity.x, rect.x, rect.x + rect.w);
+    const closestY = clamp(entity.y, rect.y, rect.y + rect.h);
+    const dx = entity.x - closestX;
+    const dy = entity.y - closestY;
+    const distSq = dx * dx + dy * dy;
+    const r = entity.radius;
+
+    if (distSq >= r * r) return false;
+
+    const dist = Math.sqrt(distSq);
+    if (dist > 0.0001) {
+      const overlap = r - dist;
+      const nx = dx / dist;
+      const ny = dy / dist;
+      entity.x += nx * overlap;
+      entity.y += ny * overlap;
+      if (entity === player) {
+        if (Math.abs(nx) > Math.abs(ny)) player.vx = 0;
+        else player.vy = 0;
+      }
+    } else {
+      // Center is inside the rect; push out along shortest axis
+      const leftPen = entity.x - rect.x;
+      const rightPen = rect.x + rect.w - entity.x;
+      const topPen = entity.y - rect.y;
+      const bottomPen = rect.y + rect.h - entity.y;
+      const minPen = Math.min(leftPen, rightPen, topPen, bottomPen);
+      if (minPen === leftPen) entity.x = rect.x - r;
+      else if (minPen === rightPen) entity.x = rect.x + rect.w + r;
+      else if (minPen === topPen) entity.y = rect.y - r;
+      else entity.y = rect.y + rect.h + r;
+    }
+    return true;
+  }
+
+  function constrainPlayerToObstacles() {
+    let hit = false;
+    for (const obs of obstacles) {
+      if (resolveCircleRect(player, obs)) hit = true;
+    }
+    if (hit && player.dashTimer > 0) player.dashTimer = 0;
+  }
+
+  function pointInObstacle(x, y, pad = 0) {
+    for (const obs of obstacles) {
+      if (
+        x >= obs.x - pad &&
+        x <= obs.x + obs.w + pad &&
+        y >= obs.y - pad &&
+        y <= obs.y + obs.h + pad
+      ) {
+        return true;
+      }
+    }
+    return false;
   }
 
   function clamp(v, min, max) {
@@ -202,9 +296,11 @@
     comboTimer = 0;
     multi = 1;
     elapsed = 0;
+    timeLeft = SURVIVAL_DURATION;
     spawnTimer = 0.6;
     shake = 0;
     shrinkMargin = 0;
+    generateObstacles();
 
     bullets = [];
     enemies = [];
@@ -235,6 +331,7 @@
     scoreVal.textContent = score.toLocaleString();
     bestVal.textContent = bestScore.toLocaleString();
     waveVal.textContent = wave;
+    timeVal.textContent = Math.max(0, timeLeft).toFixed(1);
     multiVal.textContent = `x${multi}`;
 
     hpBar.innerHTML = '';
@@ -261,6 +358,7 @@
     startOverlay.classList.add('hidden');
     pauseOverlay.classList.add('hidden');
     gameOverOverlay.classList.add('hidden');
+    winOverlay.classList.add('hidden');
     playTone(440, 0.14, 'triangle', 0.08, 660);
   }
 
@@ -286,6 +384,21 @@
     updateHUD();
     gameOverOverlay.classList.remove('hidden');
     playTone(220, 0.35, 'sawtooth', 0.09, 65);
+  }
+
+  function winGame() {
+    gameState = STATE.WIN;
+    if (score > bestScore) {
+      bestScore = score;
+      localStorage.setItem(STORAGE_KEY, String(bestScore));
+    }
+    winScore.textContent = score.toLocaleString();
+    winBest.textContent = bestScore.toLocaleString();
+    winWave.textContent = wave;
+    updateHUD();
+    winOverlay.classList.remove('hidden');
+    playTone(523.25, 0.16, 'triangle', 0.08, 659.25);
+    setTimeout(() => playTone(659.25, 0.22, 'triangle', 0.08, 783.99), 140);
   }
 
   function spawnParticles(x, y, color, count = 10, speedMin = 60, speedMax = 220, life = 0.45) {
@@ -442,6 +555,11 @@
     }
 
     elapsed += dt;
+    timeLeft = Math.max(0, SURVIVAL_DURATION - elapsed);
+    if (timeLeft <= 0) {
+      winGame();
+      return;
+    }
     // Slow and continuous arena shrinking
     const maxShrink = getMaxShrink();
     if (shrinkMargin < maxShrink) {
@@ -511,6 +629,7 @@
       }
     }
 
+    constrainPlayerToObstacles();
     constrainPlayerToBounds();
 
     // Aiming
@@ -548,6 +667,9 @@
       b.life -= dt;
       if (b.life <= 0 || b.x < -10 || b.x > width + 10 || b.y < -10 || b.y > height + 10) {
         bullets.splice(i, 1);
+      } else if (pointInObstacle(b.x, b.y, b.radius)) {
+        spawnParticles(b.x, b.y, b.color, 3, 30, 100, 0.16);
+        bullets.splice(i, 1);
       }
     }
 
@@ -566,6 +688,7 @@
       e.angle = Math.atan2(dy, dx);
       e.x += (dx / dist) * e.speed * dt;
       e.y += (dy / dist) * e.speed * dt;
+      for (const obs of obstacles) resolveCircleRect(e, obs);
 
       // Bullet collisions
       let killed = false;
@@ -872,6 +995,20 @@
     ctx.strokeRect(b.left, b.top, b.right - b.left, b.bottom - b.top);
     ctx.restore();
 
+    // Stationary obstacles
+    ctx.save();
+    for (const obs of obstacles) {
+      ctx.fillStyle = '#122038';
+      ctx.fillRect(obs.x, obs.y, obs.w, obs.h);
+      ctx.strokeStyle = '#38e8ff';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(obs.x, obs.y, obs.w, obs.h);
+      ctx.strokeStyle = 'rgba(56, 232, 255, 0.25)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(obs.x + 8, obs.y + 8, obs.w - 16, obs.h - 16);
+    }
+    ctx.restore();
+
     // Shockwave rings
     for (const ring of rings) {
       ctx.save();
@@ -976,7 +1113,7 @@
       muted = !muted;
       muteBtn.textContent = muted ? '🔇' : '🔊';
     }
-    if ((e.code === 'KeyR' || e.code === 'Enter') && gameState === STATE.OVER) {
+    if ((e.code === 'KeyR' || e.code === 'Enter') && (gameState === STATE.OVER || gameState === STATE.WIN)) {
       startGame();
     }
     if (e.code === 'Enter' && gameState === STATE.TITLE) {
@@ -1008,6 +1145,7 @@
   startBtn.addEventListener('click', startGame);
   resumeBtn.addEventListener('click', togglePause);
   restartBtn.addEventListener('click', startGame);
+  winRestartBtn.addEventListener('click', startGame);
   pauseBtn.addEventListener('click', togglePause);
   muteBtn.addEventListener('click', () => {
     muted = !muted;

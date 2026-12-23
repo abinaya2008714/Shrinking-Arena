@@ -23,6 +23,10 @@
           <span class="hud-value accent-cyan" id="waveVal">1</span>
         </div>
         <div class="hud-stat">
+          <span class="hud-label">TIME</span>
+          <span class="hud-value accent-gold" id="timeVal">60.0</span>
+        </div>
+        <div class="hud-stat">
           <span class="hud-label">MULTI</span>
           <span class="hud-value accent-lime" id="multiVal">x1</span>
         </div>
@@ -64,6 +68,20 @@
           <h2 class="title small">PAUSED</h2>
           <p class="subtitle">Press <kbd>P</kbd> or <kbd>Esc</kbd> to resume.</p>
           <button class="primary-btn" id="resumeBtn">RESUME</button>
+        </div>
+      </div>
+
+      <div class="overlay hidden" id="winOverlay">
+        <div class="overlay-card">
+          <h2 class="title small">VICTORY!</h2>
+          <p class="subtitle">You survived until the timer reached zero.</p>
+          <div class="summary-row">
+            <div><span class="hud-label">SCORE</span><strong id="winScore">0</strong></div>
+            <div><span class="hud-label">BEST</span><strong id="winBest">0</strong></div>
+            <div><span class="hud-label">WAVE</span><strong id="winWave">1</strong></div>
+          </div>
+          <button class="primary-btn" id="winRestartBtn">PLAY AGAIN</button>
+          <p class="hint">Press <kbd>R</kbd> or <kbd>Enter</kbd> to restart</p>
         </div>
       </div>
 
