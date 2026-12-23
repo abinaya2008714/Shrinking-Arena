@@ -7,6 +7,7 @@
   const bestVal = document.getElementById('bestVal');
   const waveVal = document.getElementById('waveVal');
   const timeVal = document.getElementById('timeVal');
+  const coinVal = document.getElementById('coinVal');
   const multiVal = document.getElementById('multiVal');
   const hpBar = document.getElementById('hpBar');
   const dashFill = document.getElementById('dashFill');
@@ -93,8 +94,10 @@
   // Game state
   const STATE = { TITLE: 'title', PLAYING: 'playing', PAUSED: 'paused', OVER: 'over', WIN: 'win' };
   const SURVIVAL_DURATION = 60; // seconds
+  const COIN_GOAL = 10;
   let gameState = STATE.TITLE;
   let timeLeft = SURVIVAL_DURATION;
+  let coinsCollected = 0;
   let obstacles = [];
 
   const STORAGE_KEY = 'core_guard_best_v1';
@@ -111,7 +114,7 @@
       if (AC) audioCtx = new AC();
     }
     if (audioCtx && audioCtx.state === 'suspended') {
-      audioCtx.resume().catch(() => {});
+      audioCtx.resume().catch(() => { });
     }
   }
 
@@ -198,7 +201,7 @@
       mouse.y = height / 2;
     } else {
       constrainPlayerToObstacles();
-    constrainPlayerToBounds();
+      constrainPlayerToBounds();
     }
   }
 
@@ -328,6 +331,7 @@
     multi = 1;
     elapsed = 0;
     timeLeft = SURVIVAL_DURATION;
+    coinsCollected = 0;
     spawnTimer = 0.6;
     coinSpawnTimer = 1.6;
     shake = 0;
@@ -368,6 +372,7 @@
     bestVal.textContent = bestScore.toLocaleString();
     waveVal.textContent = wave;
     timeVal.textContent = Math.max(0, timeLeft).toFixed(1);
+    coinVal.textContent = `${coinsCollected}/${COIN_GOAL}`;
     multiVal.textContent = `x${multi}`;
 
     hpBar.innerHTML = '';
@@ -477,9 +482,9 @@
     if (wave >= 3 && roll > 0.86) type = 'tank';
 
     const specs = {
-      chaser:   { radius: 14, hp: 1, speed: 92 + wave * 6,  color: '#ff4f5e', points: 10 },
+      chaser: { radius: 14, hp: 1, speed: 92 + wave * 6, color: '#ff4f5e', points: 10 },
       sprinter: { radius: 11, hp: 1, speed: 155 + wave * 8, color: '#ffc845', points: 15 },
-      tank:     { radius: 22, hp: 4, speed: 62 + wave * 4,  color: '#ff3e9e', points: 35 }
+      tank: { radius: 22, hp: 4, speed: 62 + wave * 4, color: '#ff3e9e', points: 35 }
     };
     const s = specs[type];
 
@@ -638,7 +643,8 @@
     elapsed += dt;
     timeLeft = Math.max(0, SURVIVAL_DURATION - elapsed);
     if (timeLeft <= 0) {
-      winGame();
+      if (coinsCollected >= COIN_GOAL) winGame();
+      else endGame();
       return;
     }
     // Shifting stage geometry
@@ -890,11 +896,16 @@
       if (Math.hypot(player.x - c.x, player.y - c.y) < player.radius + c.radius + 4) {
         const pts = c.value * multi;
         score += pts;
+        coinsCollected += 1;
         if (score > bestScore) bestScore = score;
         spawnParticles(c.x, c.y, '#ffc845', 10, 50, 170, 0.35);
         spawnPopup(c.x, c.y - 8, `+${pts}`, '#ffc845');
         playTone(760, 0.08, 'sine', 0.06, 1120);
         coins.splice(i, 1);
+        if (coinsCollected >= COIN_GOAL) {
+          winGame();
+          return;
+        }
       }
     }
 
