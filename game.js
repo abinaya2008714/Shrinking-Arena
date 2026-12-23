@@ -37,8 +37,8 @@
   const WALL_THICKNESS = 10;
   const MIN_ARENA_W = 260;
   const MIN_ARENA_H = 200;
-  const SHRINK_RATE_START = 2.0; // px/sec per side at start
-  const SHRINK_RATE_MAX = 8.5;   // px/sec per side near timer end
+  const SHRINK_RATE_START = 3.2; // px/sec per side at start
+  const SHRINK_RATE_MAX = 13.5;  // px/sec per side near timer end
   let shrinkMargin = 0;
   let currentShrinkRate = SHRINK_RATE_START;
 
@@ -518,8 +518,8 @@
     hazards = [];
     const b = getBounds();
     const configs = [
-      { x: b.left + 80, y: b.top + 80, vx: 155, vy: 120 },
-      { x: b.right - 80, y: b.bottom - 80, vx: -140, vy: -135 }
+      { x: b.left + 80, y: b.top + 80, vx: 225, vy: 180 },
+      { x: b.right - 80, y: b.bottom - 80, vx: -210, vy: -195 }
     ];
     for (const c of configs) {
       hazards.push({
