@@ -28,9 +28,19 @@
   let height = 560;
   let dpr = 1;
   const WALL_THICKNESS = 10;
+  const MIN_ARENA_W = 260;
+  const MIN_ARENA_H = 200;
+  const SHRINK_RATE = 3.2; // px/sec per side
+  let shrinkMargin = 0;
+
+  function getMaxShrink() {
+    const maxX = Math.max(0, (width - WALL_THICKNESS * 2 - MIN_ARENA_W) / 2);
+    const maxY = Math.max(0, (height - WALL_THICKNESS * 2 - MIN_ARENA_H) / 2);
+    return Math.min(maxX, maxY);
+  }
 
   function getBounds() {
-    const inset = WALL_THICKNESS;
+    const inset = WALL_THICKNESS + shrinkMargin;
     return {
       left: inset,
       right: width - inset,
@@ -194,6 +204,7 @@
     elapsed = 0;
     spawnTimer = 0.6;
     shake = 0;
+    shrinkMargin = 0;
 
     bullets = [];
     enemies = [];
@@ -298,13 +309,18 @@
   }
 
   function spawnEnemy() {
-    const pad = 26;
+    const b = getBounds();
+    const pad = 18;
+    const left = b.left + pad;
+    const right = Math.max(left, b.right - pad);
+    const top = b.top + pad;
+    const bottom = Math.max(top, b.bottom - pad);
     const edge = Math.floor(Math.random() * 4);
     let x, y;
-    if (edge === 0) { x = rand(pad, width - pad); y = pad; }
-    else if (edge === 1) { x = width - pad; y = rand(pad, height - pad); }
-    else if (edge === 2) { x = rand(pad, width - pad); y = height - pad; }
-    else { x = pad; y = rand(pad, height - pad); }
+    if (edge === 0) { x = rand(left, right); y = top; }
+    else if (edge === 1) { x = right; y = rand(top, bottom); }
+    else if (edge === 2) { x = rand(left, right); y = bottom; }
+    else { x = left; y = rand(top, bottom); }
 
     const roll = Math.random();
     let type = 'chaser';
@@ -426,6 +442,11 @@
     }
 
     elapsed += dt;
+    // Slow and continuous arena shrinking
+    const maxShrink = getMaxShrink();
+    if (shrinkMargin < maxShrink) {
+      shrinkMargin = Math.min(maxShrink, shrinkMargin + SHRINK_RATE * dt);
+    }
     const newWave = 1 + Math.floor(elapsed / 18);
     if (newWave > wave) {
       wave = newWave;
@@ -821,17 +842,34 @@
 
     drawGrid();
 
-    // Solid arena boundary walls
+    // Solid shrinking arena boundary walls
     ctx.save();
+    const b = getBounds();
     const t = WALL_THICKNESS;
+    const outerLeft = b.left - t;
+    const outerTop = b.top - t;
+    const outerRight = b.right + t;
+    const outerBottom = b.bottom + t;
+
+    // Outer hazard zone (shrunk area)
+    if (shrinkMargin > 0.5) {
+      ctx.fillStyle = 'rgba(255, 50, 80, 0.14)';
+      ctx.fillRect(0, 0, width, outerTop);
+      ctx.fillRect(0, outerBottom, width, height - outerBottom);
+      ctx.fillRect(0, outerTop, outerLeft, outerBottom - outerTop);
+      ctx.fillRect(outerRight, outerTop, width - outerRight, outerBottom - outerTop);
+    }
+
+    // Solid walls framing the active playable area
     ctx.fillStyle = '#182a4a';
-    ctx.fillRect(0, 0, width, t);
-    ctx.fillRect(0, height - t, width, t);
-    ctx.fillRect(0, 0, t, height);
-    ctx.fillRect(width - t, 0, t, height);
-    ctx.strokeStyle = '#38e8ff';
+    ctx.fillRect(outerLeft, outerTop, outerRight - outerLeft, t);
+    ctx.fillRect(outerLeft, b.bottom, outerRight - outerLeft, t);
+    ctx.fillRect(outerLeft, b.top, t, b.bottom - b.top);
+    ctx.fillRect(b.right, b.top, t, b.bottom - b.top);
+
+    ctx.strokeStyle = shrinkMargin > 0.5 ? '#ff4f5e' : '#38e8ff';
     ctx.lineWidth = 2;
-    ctx.strokeRect(t, t, width - t * 2, height - t * 2);
+    ctx.strokeRect(b.left, b.top, b.right - b.left, b.bottom - b.top);
     ctx.restore();
 
     // Shockwave rings
