@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Core Guard — 2D Arcade Arena</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="game-shell">
+    <header class="hud">
+      <div class="hud-group">
+        <div class="hud-stat">
+          <span class="hud-label">SCORE</span>
+          <span class="hud-value" id="scoreVal">0</span>
+        </div>
+        <div class="hud-stat">
+          <span class="hud-label">BEST</span>
+          <span class="hud-value accent-gold" id="bestVal">0</span>
+        </div>
+        <div class="hud-stat">
+          <span class="hud-label">WAVE</span>
+          <span class="hud-value accent-cyan" id="waveVal">1</span>
+        </div>
+        <div class="hud-stat">
+          <span class="hud-label">MULTI</span>
+          <span class="hud-value accent-lime" id="multiVal">x1</span>
+        </div>
+      </div>
+
+      <div class="hud-group hud-right">
+        <div class="hud-stat">
+          <span class="hud-label">HP</span>
+          <div class="hp-bar" id="hpBar" aria-label="Health"></div>
+        </div>
+        <div class="hud-stat">
+          <span class="hud-label">DASH</span>
+          <div class="dash-track"><div class="dash-fill" id="dashFill"></div></div>
+        </div>
+        <button class="icon-btn" id="muteBtn" title="Toggle Sound (M)" aria-label="Toggle Sound">🔊</button>
+        <button class="icon-btn" id="pauseBtn" title="Pause (P)" aria-label="Pause">⏸</button>
+      </div>
+    </header>
+
+    <main class="arena-wrap">
+      <canvas id="arena"></canvas>
+
+      <div class="overlay" id="startOverlay">
+        <div class="overlay-card">
+          <h1 class="title">CORE <span>GUARD</span></h1>
+          <p class="subtitle">Defend the center of the arena. Survive the waves.</p>
+          <div class="controls-grid">
+            <div><kbd>WASD</kbd> / <kbd>↑↓←→</kbd><span>Move</span></div>
+            <div><kbd>Mouse</kbd> + <kbd>Click</kbd><span>Aim &amp; Fire</span></div>
+            <div><kbd>Shift</kbd> / <kbd>Right-Click</kbd><span>Dash</span></div>
+            <div><kbd>P</kbd> / <kbd>Esc</kbd><span>Pause</span></div>
+          </div>
+          <button class="primary-btn" id="startBtn">PLAY</button>
+        </div>
+      </div>
+
+      <div class="overlay hidden" id="pauseOverlay">
+        <div class="overlay-card">
+          <h2 class="title small">PAUSED</h2>
+          <p class="subtitle">Press <kbd>P</kbd> or <kbd>Esc</kbd> to resume.</p>
+          <button class="primary-btn" id="resumeBtn">RESUME</button>
+        </div>
+      </div>
+
+      <div class="overlay hidden" id="gameOverOverlay">
+        <div class="overlay-card">
+          <h2 class="title small danger">GAME OVER</h2>
+          <div class="summary-row">
+            <div><span class="hud-label">SCORE</span><strong id="finalScore">0</strong></div>
+            <div><span class="hud-label">BEST</span><strong id="finalBest">0</strong></div>
+            <div><span class="hud-label">WAVE</span><strong id="finalWave">1</strong></div>
+          </div>
+          <button class="primary-btn" id="restartBtn">PLAY AGAIN</button>
+          <p class="hint">Press <kbd>R</kbd> or <kbd>Enter</kbd> to restart</p>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
