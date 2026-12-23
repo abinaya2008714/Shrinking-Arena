@@ -169,6 +169,7 @@
   let popups = [];
   let pickups = [];
   let coins = [];
+  let hazards = [];
   let rings = [];
 
   let score = 0;
@@ -314,7 +315,9 @@
     popups = [];
     pickups = [];
     coins = [];
+    hazards = [];
     rings = [];
+    initHazards();
 
     // Always position player at the exact center of the arena
     player.x = width / 2;
@@ -478,6 +481,25 @@
       radius: 12,
       life: 9
     });
+  }
+
+  function initHazards() {
+    hazards = [];
+    const b = getBounds();
+    const configs = [
+      { x: b.left + 80, y: b.top + 80, vx: 155, vy: 120 },
+      { x: b.right - 80, y: b.bottom - 80, vx: -140, vy: -135 }
+    ];
+    for (const c of configs) {
+      hazards.push({
+        x: c.x,
+        y: c.y,
+        vx: c.vx,
+        vy: c.vy,
+        radius: 13,
+        rot: 0
+      });
+    }
   }
 
   function spawnCoin() {
@@ -769,6 +791,54 @@
       // Player collision
       if (Math.hypot(player.x - e.x, player.y - e.y) < player.radius + e.radius - 2) {
         enemies.splice(i, 1);
+        damagePlayer();
+      }
+    }
+
+    // Update moving hazards
+    const hb = getBounds();
+    for (const h of hazards) {
+      h.x += h.vx * dt;
+      h.y += h.vy * dt;
+      h.rot += dt * 4.5;
+
+      // Bounce off shrinking arena walls
+      if (h.x - h.radius < hb.left) {
+        h.x = hb.left + h.radius;
+        h.vx = Math.abs(h.vx);
+      } else if (h.x + h.radius > hb.right) {
+        h.x = hb.right - h.radius;
+        h.vx = -Math.abs(h.vx);
+      }
+      if (h.y - h.radius < hb.top) {
+        h.y = hb.top + h.radius;
+        h.vy = Math.abs(h.vy);
+      } else if (h.y + h.radius > hb.bottom) {
+        h.y = hb.bottom - h.radius;
+        h.vy = -Math.abs(h.vy);
+      }
+
+      // Bounce off stationary obstacles
+      for (const obs of obstacles) {
+        const closestX = clamp(h.x, obs.x, obs.x + obs.w);
+        const closestY = clamp(h.y, obs.y, obs.y + obs.h);
+        const dx = h.x - closestX;
+        const dy = h.y - closestY;
+        if (dx * dx + dy * dy < h.radius * h.radius) {
+          if (Math.abs(dx) > Math.abs(dy)) h.vx = -h.vx;
+          else h.vy = -h.vy;
+          resolveCircleRect(h, obs);
+        }
+      }
+
+      // Player collision
+      if (Math.hypot(player.x - h.x, player.y - h.y) < player.radius + h.radius - 2) {
+        const nx = (h.x - player.x) || 1;
+        const ny = (h.y - player.y) || 0;
+        const len = Math.hypot(nx, ny);
+        const speed = Math.hypot(h.vx, h.vy) || 180;
+        h.vx = (nx / len) * speed;
+        h.vy = (ny / len) * speed;
         damagePlayer();
       }
     }
@@ -1081,6 +1151,33 @@
       ctx.beginPath();
       ctx.arc(ring.x, ring.y, ring.r, 0, Math.PI * 2);
       ctx.stroke();
+      ctx.restore();
+    }
+
+    // Moving hazards (spinning spiked orbs)
+    for (const h of hazards) {
+      ctx.save();
+      ctx.translate(h.x, h.y);
+      ctx.rotate(h.rot);
+      ctx.shadowColor = '#ff5722';
+      ctx.shadowBlur = 14;
+      ctx.fillStyle = '#ff5722';
+      ctx.beginPath();
+      const spikes = 8;
+      for (let k = 0; k < spikes * 2; k++) {
+        const r = k % 2 === 0 ? h.radius + 4 : h.radius - 4;
+        const a = (Math.PI / spikes) * k;
+        const px = Math.cos(a) * r;
+        const py = Math.sin(a) * r;
+        if (k === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#240806';
+      ctx.beginPath();
+      ctx.arc(0, 0, 5, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
     }
 
