@@ -80,7 +80,9 @@
     vy: 0,
     radius: 16,
     angle: -Math.PI / 2,
-    speed: 290,
+    speed: 310,
+    accel: 18,
+    friction: 14,
     hp: 5,
     maxHp: 5,
     shield: false,
@@ -402,12 +404,14 @@
       }
     }
 
-    // Player movement
+    // Smooth four-directional player movement
     if (player.dashTimer > 0) {
       player.dashTimer -= dt;
       const dashSpeed = 760;
-      player.x += player.dashDirX * dashSpeed * dt;
-      player.y += player.dashDirY * dashSpeed * dt;
+      player.vx = player.dashDirX * dashSpeed;
+      player.vy = player.dashDirY * dashSpeed;
+      player.x += player.vx * dt;
+      player.y += player.vy * dt;
       player.trail.push({ x: player.x, y: player.y, life: 0.22 });
     } else {
       let ix = 0, iy = 0;
@@ -415,15 +419,32 @@
       if (keys.has('KeyS') || keys.has('ArrowDown')) iy += 1;
       if (keys.has('KeyA') || keys.has('ArrowLeft')) ix -= 1;
       if (keys.has('KeyD') || keys.has('ArrowRight')) ix += 1;
+
       if (ix !== 0 || iy !== 0) {
         const len = Math.hypot(ix, iy);
         ix /= len;
         iy /= len;
       }
-      player.vx = ix * player.speed;
-      player.vy = iy * player.speed;
+
+      const targetVx = ix * player.speed;
+      const targetVy = iy * player.speed;
+      const rate = (ix !== 0 || iy !== 0) ? player.accel : player.friction;
+      const blend = 1 - Math.exp(-rate * dt);
+
+      player.vx += (targetVx - player.vx) * blend;
+      player.vy += (targetVy - player.vy) * blend;
+
+      if (Math.hypot(player.vx, player.vy) < 1) {
+        player.vx = 0;
+        player.vy = 0;
+      }
+
       player.x += player.vx * dt;
       player.y += player.vy * dt;
+
+      if (!mouse.active && (ix !== 0 || iy !== 0)) {
+        player.angle = Math.atan2(iy, ix);
+      }
     }
 
     player.x = clamp(player.x, player.radius + 8, width - player.radius - 8);
