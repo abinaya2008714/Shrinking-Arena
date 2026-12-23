@@ -1161,6 +1161,32 @@
       ctx.fillRect(outerRight, outerTop, width - outerRight, outerBottom - outerTop);
     }
 
+    // Warning indicators for sections about to become dangerous / disappear
+    if (gameState === STATE.PLAYING && shrinkMargin < getMaxShrink()) {
+      const warnDepth = Math.min(34, Math.max(14, currentShrinkRate * 4));
+      const pulse = 0.5 + 0.5 * Math.sin(performance.now() * 0.008);
+      const innerW = b.right - b.left;
+      const innerH = b.bottom - b.top;
+
+      ctx.fillStyle = `rgba(255, 160, 40, ${0.08 + pulse * 0.14})`;
+      ctx.fillRect(b.left, b.top, innerW, warnDepth);
+      ctx.fillRect(b.left, b.bottom - warnDepth, innerW, warnDepth);
+      ctx.fillRect(b.left, b.top + warnDepth, warnDepth, Math.max(0, innerH - warnDepth * 2));
+      ctx.fillRect(b.right - warnDepth, b.top + warnDepth, warnDepth, Math.max(0, innerH - warnDepth * 2));
+
+      ctx.save();
+      ctx.setLineDash([8, 6]);
+      ctx.strokeStyle = `rgba(255, 200, 69, ${0.4 + pulse * 0.45})`;
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(
+        b.left + warnDepth,
+        b.top + warnDepth,
+        Math.max(0, innerW - warnDepth * 2),
+        Math.max(0, innerH - warnDepth * 2)
+      );
+      ctx.restore();
+    }
+
     // Solid walls framing the active playable area
     ctx.fillStyle = '#182a4a';
     ctx.fillRect(outerLeft, outerTop, outerRight - outerLeft, t);
