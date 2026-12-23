@@ -36,8 +36,10 @@
   const WALL_THICKNESS = 10;
   const MIN_ARENA_W = 260;
   const MIN_ARENA_H = 200;
-  const SHRINK_RATE = 3.2; // px/sec per side
+  const SHRINK_RATE_START = 2.0; // px/sec per side at start
+  const SHRINK_RATE_MAX = 8.5;   // px/sec per side near timer end
   let shrinkMargin = 0;
+  let currentShrinkRate = SHRINK_RATE_START;
 
   function getMaxShrink() {
     const maxX = Math.max(0, (width - WALL_THICKNESS * 2 - MIN_ARENA_W) / 2);
@@ -300,6 +302,7 @@
     spawnTimer = 0.6;
     shake = 0;
     shrinkMargin = 0;
+    currentShrinkRate = SHRINK_RATE_START;
     generateObstacles();
 
     bullets = [];
@@ -560,10 +563,12 @@
       winGame();
       return;
     }
-    // Slow and continuous arena shrinking
+    // Slow and continuous arena shrinking, accelerating as the timer progresses
+    const progress = clamp(elapsed / SURVIVAL_DURATION, 0, 1);
+    currentShrinkRate = SHRINK_RATE_START + (SHRINK_RATE_MAX - SHRINK_RATE_START) * progress;
     const maxShrink = getMaxShrink();
     if (shrinkMargin < maxShrink) {
-      shrinkMargin = Math.min(maxShrink, shrinkMargin + SHRINK_RATE * dt);
+      shrinkMargin = Math.min(maxShrink, shrinkMargin + currentShrinkRate * dt);
     }
     const newWave = 1 + Math.floor(elapsed / 18);
     if (newWave > wave) {
