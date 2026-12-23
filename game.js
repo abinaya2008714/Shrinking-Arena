@@ -191,6 +191,9 @@
   let coins = [];
   let hazards = [];
   let rings = [];
+  let boss = null;
+  let bossSpawned = false;
+  let bossShots = [];
   let safeZone = { x: 0, y: 0, radius: 68, life: 6.5, maxLife: 6.5 };
   let spinner = { angle: 0, innerR: 48, length: 170, speed: 0.95 };
 
@@ -371,6 +374,9 @@
     coins = [];
     hazards = [];
     rings = [];
+    boss = null;
+    bossSpawned = false;
+    bossShots = [];
     initHazards();
     relocateSafeZone();
     spinner.angle = 0;
@@ -545,6 +551,28 @@
       radius: 12,
       life: 9
     });
+  }
+
+  function spawnBoss() {
+    bossSpawned = true;
+    const b = getBounds();
+    boss = {
+      x: (b.left + b.right) / 2,
+      y: b.top + 54,
+      vx: 0,
+      vy: 0,
+      radius: 30,
+      hp: 24,
+      maxHp: 24,
+      hitFlash: 0,
+      attackTimer: 1.6,
+      patternIdx: 0,
+      chargeTimer: 0,
+      angle: Math.PI / 2
+    };
+    spawnPopup(boss.x, boss.y + 48, 'BOSS INCOMING!', '#ff3e9e');
+    rings.push({ x: boss.x, y: boss.y, r: 20, maxR: 180, color: '#ff3e9e', life: 0.55 });
+    playTone(130, 0.35, 'sawtooth', 0.09, 65);
   }
 
   function relocateSafeZone() {
@@ -961,6 +989,124 @@
       // Player collision
       if (Math.hypot(player.x - e.x, player.y - e.y) < player.radius + e.radius - 2) {
         enemies.splice(i, 1);
+        damagePlayer();
+      }
+    }
+
+    // Final boss spawn & multi-pattern AI (scales faster as arena shrinks)
+    if (!bossSpawned && elapsed >= 12) {
+      spawnBoss();
+    }
+    if (boss) {
+      const shrinkScale = 1 + clamp(shrinkMargin / 180, 0, 1.2);
+      if (boss.hitFlash > 0) boss.hitFlash -= dt;
+
+      const bdx = player.x - boss.x;
+      const bdy = player.y - boss.y;
+      const bdist = Math.hypot(bdx, bdy) || 1;
+      boss.angle = Math.atan2(bdy, bdx);
+
+      if (boss.chargeTimer > 0) {
+        boss.chargeTimer -= dt;
+        boss.x += boss.vx * dt;
+        boss.y += boss.vy * dt;
+      } else {
+        // Gentle strafe/approach
+        boss.x += (bdx / bdist) * 52 * dt;
+        boss.y += (bdy / bdist) * 52 * dt;
+      }
+
+      const bb = getBounds();
+      boss.x = clamp(boss.x, bb.left + boss.radius, bb.right - boss.radius);
+      boss.y = clamp(boss.y, bb.top + boss.radius, bb.bottom - boss.radius);
+
+      boss.attackTimer -= dt * shrinkScale;
+      if (boss.attackTimer <= 0) {
+        const pattern = boss.patternIdx % 3;
+        boss.patternIdx += 1;
+        if (pattern === 0) {
+          // Radial Nova
+          const count = shrinkMargin > 80 ? 12 : 8;
+          for (let k = 0; k < count; k++) {
+            const a = (Math.PI * 2 / count) * k + boss.angle * 0.2;
+            bossShots.push({
+              x: boss.x, y: boss.y,
+              vx: Math.cos(a) * 230,
+              vy: Math.sin(a) * 230,
+              radius: 6,
+              life: 3.5
+            });
+          }
+          playTone(240, 0.16, 'square', 0.05, 140);
+          boss.attackTimer = 2.4;
+        } else if (pattern === 1) {
+          // Aimed 3-shot spread
+          for (const offset of [-0.22, 0, 0.22]) {
+            const a = boss.angle + offset;
+            bossShots.push({
+              x: boss.x + Math.cos(a) * boss.radius,
+              y: boss.y + Math.sin(a) * boss.radius,
+              vx: Math.cos(a) * 320,
+              vy: Math.sin(a) * 320,
+              radius: 6,
+              life: 3.0
+            });
+          }
+          playTone(320, 0.12, 'sawtooth', 0.05, 180);
+          boss.attackTimer = 2.0;
+        } else {
+          // Dash Charge toward player
+          boss.vx = (bdx / bdist) * 330;
+          boss.vy = (bdy / bdist) * 330;
+          boss.chargeTimer = 0.55;
+          spawnParticles(boss.x, boss.y, '#ff3e9e', 10, 60, 180, 0.3);
+          playTone(170, 0.2, 'sawtooth', 0.07, 90);
+          boss.attackTimer = 2.2;
+        }
+      }
+
+      // Bullet vs Boss collisions
+      for (let j = bullets.length - 1; j >= 0; j--) {
+        const bu = bullets[j];
+        if (Math.hypot(bu.x - boss.x, bu.y - boss.y) < boss.radius + bu.radius) {
+          bullets.splice(j, 1);
+          boss.hp -= 1;
+          boss.hitFlash = 0.08;
+          spawnParticles(bu.x, bu.y, '#ff3e9e', 4, 40, 140, 0.2);
+          if (boss.hp <= 0) {
+            const pts = 500 * multi;
+            score += pts;
+            if (score > bestScore) bestScore = Math.floor(score);
+            shake = 14;
+            rings.push({ x: boss.x, y: boss.y, r: 24, maxR: 260, color: '#ff3e9e', life: 0.6 });
+            spawnParticles(boss.x, boss.y, '#ff3e9e', 30, 90, 320, 0.65);
+            spawnPopup(boss.x, boss.y, `BOSS +${pts}`, '#ff3e9e');
+            playTone(440, 0.28, 'triangle', 0.09, 880);
+            boss = null;
+            break;
+          }
+        }
+      }
+
+      // Player vs Boss collision
+      if (boss && Math.hypot(player.x - boss.x, player.y - boss.y) < player.radius + boss.radius - 2) {
+        damagePlayer();
+      }
+    }
+
+    // Update boss projectiles
+    const bsb = getBounds();
+    for (let i = bossShots.length - 1; i >= 0; i--) {
+      const s = bossShots[i];
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.life -= dt;
+      if (s.life <= 0 || s.x < bsb.left || s.x > bsb.right || s.y < bsb.top || s.y > bsb.bottom || pointInObstacle(s.x, s.y, s.radius)) {
+        bossShots.splice(i, 1);
+        continue;
+      }
+      if (Math.hypot(player.x - s.x, player.y - s.y) < player.radius + s.radius) {
+        bossShots.splice(i, 1);
         damagePlayer();
       }
     }
@@ -1448,6 +1594,55 @@
       ctx.moveTo(scx - cosA * spinner.innerR, scy - sinA * spinner.innerR);
       ctx.lineTo(scx - cosA * spinner.length, scy - sinA * spinner.length);
       ctx.stroke();
+      ctx.restore();
+    }
+
+    // Final boss & boss projectiles
+    if (boss) {
+      ctx.save();
+      ctx.translate(boss.x, boss.y);
+      ctx.shadowColor = '#ff3e9e';
+      ctx.shadowBlur = 22;
+      ctx.fillStyle = boss.hitFlash > 0 ? '#ffffff' : '#2a0920';
+      ctx.strokeStyle = '#ff3e9e';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      for (let k = 0; k < 8; k++) {
+        const a = (Math.PI / 4) * k + boss.angle * 0.3;
+        const r = k % 2 === 0 ? boss.radius + 4 : boss.radius - 6;
+        const px = Math.cos(a) * r;
+        const py = Math.sin(a) * r;
+        if (k === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ff3e9e';
+      ctx.beginPath();
+      ctx.arc(0, 0, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Boss HP bar
+      const bw = 64;
+      const bh = 6;
+      const bx = boss.x - bw / 2;
+      const by = boss.y - boss.radius - 16;
+      ctx.fillStyle = 'rgba(0,0,0,0.65)';
+      ctx.fillRect(bx, by, bw, bh);
+      ctx.fillStyle = '#ff3e9e';
+      ctx.fillRect(bx, by, bw * Math.max(0, boss.hp / boss.maxHp), bh);
+    }
+
+    for (const s of bossShots) {
+      ctx.save();
+      ctx.shadowColor = '#ff3e9e';
+      ctx.shadowBlur = 10;
+      ctx.fillStyle = '#ff7bc0';
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
     }
 
