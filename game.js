@@ -267,7 +267,10 @@
   function constrainPlayerToObstacles() {
     let hit = false;
     for (const obs of obstacles) {
-      if (resolveCircleRect(player, obs)) hit = true;
+      if (resolveCircleRect(player, obs)) {
+        hit = true;
+        damagePlayer();
+      }
     }
     if (hit && player.dashTimer > 0) player.dashTimer = 0;
   }
@@ -1128,15 +1131,15 @@
     ctx.strokeRect(b.left, b.top, b.right - b.left, b.bottom - b.top);
     ctx.restore();
 
-    // Stationary obstacles
+    // Dangerous stationary obstacles
     ctx.save();
     for (const obs of obstacles) {
-      ctx.fillStyle = '#122038';
+      ctx.fillStyle = '#24101c';
       ctx.fillRect(obs.x, obs.y, obs.w, obs.h);
-      ctx.strokeStyle = '#38e8ff';
+      ctx.strokeStyle = '#ff4f5e';
       ctx.lineWidth = 2;
       ctx.strokeRect(obs.x, obs.y, obs.w, obs.h);
-      ctx.strokeStyle = 'rgba(56, 232, 255, 0.25)';
+      ctx.strokeStyle = 'rgba(255, 79, 94, 0.35)';
       ctx.lineWidth = 1;
       ctx.strokeRect(obs.x + 8, obs.y + 8, obs.w - 16, obs.h - 16);
     }
