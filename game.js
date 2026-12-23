@@ -109,7 +109,7 @@
 
   // Game state
   const STATE = { TITLE: 'title', PLAYING: 'playing', PAUSED: 'paused', OVER: 'over', WIN: 'win' };
-  const SURVIVAL_DURATION = 50; // seconds (strict countdown challenge)
+  const SURVIVAL_DURATION = 45; // seconds (final strict countdown)
   const COIN_GOAL = 12;
   let gameState = STATE.TITLE;
   let timeLeft = SURVIVAL_DURATION;
@@ -167,8 +167,8 @@
     speed: 310,
     accel: 18,
     friction: 14,
-    hp: 5,
-    maxHp: 5,
+    hp: 3,
+    maxHp: 3,
     shield: false,
     invuln: 0,
     fireTimer: 0,
@@ -543,7 +543,7 @@
   }
 
   function spawnPickup(x, y) {
-    if (Math.random() > 0.22) return;
+    if (Math.random() > 0.10) return;
     const r = Math.random();
     const kind = r < 0.24 ? 'speed' : r < 0.48 ? 'shield' : r < 0.72 ? 'slow' : r < 0.88 ? 'rapid' : 'wave';
     pickups.push({
