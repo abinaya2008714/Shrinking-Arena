@@ -37,12 +37,14 @@
   const WALL_THICKNESS = 10;
   const MIN_ARENA_W = 260;
   const MIN_ARENA_H = 200;
-  const SHRINK_RATE_START = 3.2; // px/sec per side at start
-  const SHRINK_RATE_MAX = 13.5;  // px/sec per side near timer end
+  const SHRINK_RATE_START = 5.0; // px/sec per side at start
+  const SHRINK_RATE_MAX = 21.0;  // px/sec per side near timer end
   let shrinkMargin = 0;
   let shrinkSides = { left: 0, right: 0, top: 0, bottom: 0 };
   let sideRates = { left: 1, right: 1, top: 1, bottom: 1 };
   let patternTimer = 2.5;
+  let suddenShrinkTimer = 8.0;
+  let suddenShrinkActive = 0;
   let currentShrinkRate = SHRINK_RATE_START;
   let shrinkSlowTimer = 0;
 
@@ -355,6 +357,8 @@
     shrinkMargin = 0;
     shrinkSides = { left: 0, right: 0, top: 0, bottom: 0 };
     randomizeShrinkPattern();
+    suddenShrinkTimer = rand(6.5, 10.0);
+    suddenShrinkActive = 0;
     currentShrinkRate = SHRINK_RATE_START;
     shrinkSlowTimer = 0;
     generateObstacles();
@@ -719,6 +723,22 @@
     const baseShrinkRate = SHRINK_RATE_START + (SHRINK_RATE_MAX - SHRINK_RATE_START) * progress;
     currentShrinkRate = shrinkSlowTimer > 0 ? baseShrinkRate * 0.25 : baseShrinkRate;
 
+    // Occasional sudden shrinking event (all 4 sides surge inward!)
+    suddenShrinkTimer -= dt;
+    if (suddenShrinkTimer <= 0) {
+      suddenShrinkActive = 0.9;
+      suddenShrinkTimer = rand(7.0, 11.0);
+      shake = Math.max(shake, 10);
+      spawnPopup(width / 2, height / 2 - 64, 'SUDDEN SHRINK!', '#ff4f5e');
+      playTone(180, 0.28, 'sawtooth', 0.08, 95);
+    }
+
+    let surgeMult = 1;
+    if (suddenShrinkActive > 0) {
+      suddenShrinkActive -= dt;
+      surgeMult = 3.2;
+    }
+
     patternTimer -= dt;
     if (patternTimer <= 0) {
       randomizeShrinkPattern();
@@ -728,16 +748,20 @@
     const availH = height - WALL_THICKNESS * 2 - shrinkSides.top - shrinkSides.bottom;
 
     if (availW > MIN_ARENA_W) {
-      const addL = Math.min((availW - MIN_ARENA_W), currentShrinkRate * sideRates.left * dt);
+      const rateL = suddenShrinkActive > 0 ? currentShrinkRate * surgeMult : currentShrinkRate * sideRates.left;
+      const rateR = suddenShrinkActive > 0 ? currentShrinkRate * surgeMult : currentShrinkRate * sideRates.right;
+      const addL = Math.min((availW - MIN_ARENA_W), rateL * dt);
       shrinkSides.left += addL;
       const remW = Math.max(0, availW - addL - MIN_ARENA_W);
-      shrinkSides.right += Math.min(remW, currentShrinkRate * sideRates.right * dt);
+      shrinkSides.right += Math.min(remW, rateR * dt);
     }
     if (availH > MIN_ARENA_H) {
-      const addT = Math.min((availH - MIN_ARENA_H), currentShrinkRate * sideRates.top * dt);
+      const rateT = suddenShrinkActive > 0 ? currentShrinkRate * surgeMult : currentShrinkRate * sideRates.top;
+      const rateB = suddenShrinkActive > 0 ? currentShrinkRate * surgeMult : currentShrinkRate * sideRates.bottom;
+      const addT = Math.min((availH - MIN_ARENA_H), rateT * dt);
       shrinkSides.top += addT;
       const remH = Math.max(0, availH - addT - MIN_ARENA_H);
-      shrinkSides.bottom += Math.min(remH, currentShrinkRate * sideRates.bottom * dt);
+      shrinkSides.bottom += Math.min(remH, rateB * dt);
     }
     shrinkMargin = Math.max(shrinkSides.left, shrinkSides.right, shrinkSides.top, shrinkSides.bottom);
     const newWave = 1 + Math.floor(elapsed / 18);
