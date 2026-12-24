@@ -5,6 +5,7 @@
   // HUD elements
   const scoreVal = document.getElementById('scoreVal');
   const bestVal = document.getElementById('bestVal');
+  const levelVal = document.getElementById('levelVal');
   const waveVal = document.getElementById('waveVal');
   const timeVal = document.getElementById('timeVal');
   const coinVal = document.getElementById('coinVal');
@@ -22,13 +23,13 @@
   const startBtn = document.getElementById('startBtn');
   const resumeBtn = document.getElementById('resumeBtn');
   const restartBtn = document.getElementById('restartBtn');
-  const winRestartBtn = document.getElementById('winRestartBtn');
+  const nextLevelBtn = document.getElementById('nextLevelBtn');
   const finalScore = document.getElementById('finalScore');
   const finalBest = document.getElementById('finalBest');
   const finalWave = document.getElementById('finalWave');
   const winScore = document.getElementById('winScore');
   const winBest = document.getElementById('winBest');
-  const winWave = document.getElementById('winWave');
+  const winLevel = document.getElementById('winLevel');
 
   // Arena logical dimensions (updated on resize)
   let width = 960;
@@ -110,7 +111,8 @@
   // Game state
   const STATE = { TITLE: 'title', PLAYING: 'playing', PAUSED: 'paused', OVER: 'over', WIN: 'win' };
   const SURVIVAL_DURATION = 45; // seconds (final strict countdown)
-  const COIN_GOAL = 12;
+  let level = 1;
+  let coinGoal = 12;
   let gameState = STATE.TITLE;
   let timeLeft = SURVIVAL_DURATION;
   let coinsCollected = 0;
@@ -345,8 +347,10 @@
     return Math.random() * (max - min) + min;
   }
 
-  function resetGame() {
-    score = 0;
+  function resetGame(targetLevel = 1) {
+    level = targetLevel;
+    coinGoal = 12 + (level - 1) * 2;
+    if (level === 1) score = 0;
     wave = 1;
     combo = 0;
     comboTimer = 0;
@@ -403,9 +407,10 @@
   function updateHUD() {
     scoreVal.textContent = Math.floor(score).toLocaleString();
     bestVal.textContent = Math.floor(bestScore).toLocaleString();
+    levelVal.textContent = level;
     waveVal.textContent = wave;
     timeVal.textContent = Math.max(0, timeLeft).toFixed(1);
-    coinVal.textContent = `${coinsCollected}/${COIN_GOAL}`;
+    coinVal.textContent = `${coinsCollected}/${coinGoal}`;
     multiVal.textContent = `x${multi}`;
 
     hpBar.innerHTML = '';
@@ -425,9 +430,9 @@
     dashFill.style.width = `${dashReady * 100}%`;
   }
 
-  function startGame() {
+  function startGame(targetLevel = 1) {
     ensureAudio();
-    resetGame();
+    resetGame(targetLevel);
     gameState = STATE.PLAYING;
     startOverlay.classList.add('hidden');
     pauseOverlay.classList.add('hidden');
@@ -470,7 +475,7 @@
     }
     winScore.textContent = score.toLocaleString();
     winBest.textContent = bestScore.toLocaleString();
-    winWave.textContent = wave;
+    winLevel.textContent = level;
     updateHUD();
     winOverlay.classList.remove('hidden');
     playTone(523.25, 0.16, 'triangle', 0.08, 659.25);
@@ -562,8 +567,8 @@
       vx: 0,
       vy: 0,
       radius: 30,
-      hp: 24,
-      maxHp: 24,
+      hp: 24 + (level - 1) * 6,
+      maxHp: 24 + (level - 1) * 6,
       hitFlash: 0,
       attackTimer: 1.6,
       patternIdx: 0,
@@ -734,7 +739,7 @@
     elapsed += dt;
     timeLeft = Math.max(0, SURVIVAL_DURATION - elapsed);
     if (timeLeft <= 0) {
-      if (coinsCollected >= COIN_GOAL) winGame();
+      if (coinsCollected >= coinGoal) winGame();
       else endGame();
       return;
     }
@@ -1220,7 +1225,7 @@
         spawnPopup(c.x, c.y - 8, `+${pts}`, '#ffc845');
         playTone(760, 0.08, 'sine', 0.06, 1120);
         coins.splice(i, 1);
-        if (coinsCollected >= COIN_GOAL) {
+        if (coinsCollected >= coinGoal) {
           winGame();
           return;
         }
@@ -1797,11 +1802,12 @@
       muted = !muted;
       muteBtn.textContent = muted ? '🔇' : '🔊';
     }
-    if ((e.code === 'KeyR' || e.code === 'Enter') && (gameState === STATE.OVER || gameState === STATE.WIN)) {
-      startGame();
+    if (e.code === 'KeyR' && (gameState === STATE.OVER || gameState === STATE.WIN)) {
+      startGame(1);
     }
-    if (e.code === 'Enter' && gameState === STATE.TITLE) {
-      startGame();
+    if (e.code === 'Enter') {
+      if (gameState === STATE.WIN) startGame(level + 1);
+      else if (gameState === STATE.OVER || gameState === STATE.TITLE) startGame(1);
     }
   });
 
@@ -1826,10 +1832,10 @@
 
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
-  startBtn.addEventListener('click', startGame);
+  startBtn.addEventListener('click', () => startGame(1));
   resumeBtn.addEventListener('click', togglePause);
-  restartBtn.addEventListener('click', startGame);
-  winRestartBtn.addEventListener('click', startGame);
+  restartBtn.addEventListener('click', () => startGame(1));
+  nextLevelBtn.addEventListener('click', () => startGame(level + 1));
   pauseBtn.addEventListener('click', togglePause);
   muteBtn.addEventListener('click', () => {
     muted = !muted;
