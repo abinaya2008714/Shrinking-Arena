@@ -1832,12 +1832,12 @@
 
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
-  startBtn.addEventListener('click', () => startGame(1));
-  resumeBtn.addEventListener('click', togglePause);
-  restartBtn.addEventListener('click', () => startGame(1));
-  nextLevelBtn.addEventListener('click', () => startGame(level + 1));
-  pauseBtn.addEventListener('click', togglePause);
-  muteBtn.addEventListener('click', () => {
+  startBtn?.addEventListener('click', () => startGame(1));
+  resumeBtn?.addEventListener('click', togglePause);
+  restartBtn?.addEventListener('click', () => startGame(1));
+  nextLevelBtn?.addEventListener('click', () => startGame(level + 1));
+  pauseBtn?.addEventListener('click', togglePause);
+  muteBtn?.addEventListener('click', () => {
     muted = !muted;
     muteBtn.textContent = muted ? '🔇' : '🔊';
   });
