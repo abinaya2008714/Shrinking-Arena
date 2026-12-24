@@ -955,7 +955,15 @@
       e.angle = Math.atan2(my, mx);
       e.x += mx * e.speed * dt;
       e.y += my * e.speed * dt;
-      for (const obs of obstacles) resolveCircleRect(e, obs);
+      for (const obs of obstacles) {
+        if (resolveCircleRect(e, obs)) {
+          // Slide tangentially around the obstacle so enemies never get stuck behind walls
+          const slideDir = e.orbitDir || 1;
+          e.x += (-my * slideDir) * e.speed * 0.75 * dt;
+          e.y += (mx * slideDir) * e.speed * 0.75 * dt;
+          resolveCircleRect(e, obs);
+        }
+      }
 
       // Bullet collisions
       let killed = false;
